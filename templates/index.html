@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Sleep Quality Predictor</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<div class="container">
+
+    <h1>🌙 Sleep Quality Predictor</h1>
+    <p>A smart way to monitor and improve your sleep</p>
+
+    <form action="/predict" method="POST">
+
+        <label>Gender</label>
+        <select name="gender" required>
+            <option>Male</option>
+            <option>Female</option>
+        </select>
+
+        <label>Age</label>
+        <input type="number" name="age" required>
+
+        <label>Occupation</label>
+        <input type="text" name="occupation" required>
+
+        <label>Sleep Duration (Hours)</label>
+        <input type="number" step="0.1" name="sleep_duration" required>
+
+        <label>Physical Activity (Minutes)</label>
+        <input type="number" name="exercise_duration" required>
+
+        <label>Stress Level (0-10)</label>
+        <input type="range" min="0" max="10" value="5" name="stress_level">
+
+        <label>BMI Category</label>
+        <input type="text" name="bmi" placeholder="Normal / Overweight / Obese" required>
+
+        <label>Blood Pressure</label>
+        <input type="text" name="blood_pressure" placeholder="120/80" required>
+
+        <label>Heart Rate</label>
+        <input type="number" name="heart_rate" required>
+
+        <label>Daily Steps</label>
+        <input type="number" name="daily_steps" required>
+
+        <button type="submit">
+            Predict Sleep Quality
+        </button>
+
+        <button type="reset">
+            Reset
+        </button>
+
+    </form>
+
+    {% if prediction %}
+
+    <div class="result">
+
+        <h2>Predicted Sleep Quality:</h2>
+
+        <h1>{{ prediction }}</h1>
+
+        <h3>Suggestions</h3>
+
+        <ul>
+            {% for tip in tips %}
+                <li>{{ tip }}</li>
+            {% endfor %}
+        </ul>
+
+    </div>
+
+    {% endif %}
+
+</div>
+
+</body>
+</html>
