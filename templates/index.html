@@ -1,8 +1,130 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sleep Quality Predictor</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(to right, #7F7FD5, #86A8E7, #91EAE4);
+            margin: 0;
+            padding: 0;
+        }
+
+        .container {
+            width: 60%;
+            max-width: 720px;
+            margin: 40px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 0 15px rgba(0, 0, 0, 0.2);
+        }
+
+        h1 {
+            text-align: center;
+            color: #4B0082;
+            margin-top: 0;
+        }
+
+        p {
+            text-align: center;
+            color: #444;
+        }
+
+        label {
+            display: block;
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        input,
+        select {
+            width: 100%;
+            padding: 10px;
+            margin-top: 5px;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+        }
+
+        input[type="range"] {
+            padding: 0;
+            border: none;
+        }
+
+        .actions {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        button {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            background: #4B0082;
+            color: white;
+            font-size: 15px;
+        }
+
+        button:hover {
+            background: #35005d;
+        }
+
+        button[type="reset"] {
+            background: #6c757d;
+        }
+
+        button[type="reset"]:hover {
+            background: #545b62;
+        }
+
+        .result {
+            display: none;
+            margin-top: 30px;
+            background: #f4f4f4;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid #4B0082;
+        }
+
+        .result h2 {
+            margin-top: 0;
+            font-size: 18px;
+            color: #333;
+        }
+
+        .result h1 {
+            text-align: left;
+            font-size: 32px;
+            margin: 8px 0 16px;
+        }
+
+        .result ul {
+            margin: 0;
+            padding-left: 20px;
+        }
+
+        .error {
+            color: #b00020;
+            margin-top: 12px;
+            font-weight: bold;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                width: 92%;
+                margin: 20px auto;
+                padding: 20px;
+            }
+        }
+    </style>
 </head>
 <body>
 
@@ -11,7 +133,7 @@
     <h1>🌙 Sleep Quality Predictor</h1>
     <p>A smart way to monitor and improve your sleep</p>
 
-    <form action="/predict" method="POST">
+    <form id="predictForm">
 
         <label>Gender</label>
         <select name="gender" required>
@@ -31,8 +153,14 @@
         <label>Physical Activity (Minutes)</label>
         <input type="number" name="exercise_duration" required>
 
-        <label>Stress Level (0-10)</label>
-        <input type="range" min="0" max="10" value="5" name="stress_level">
+        <label>Screen Time (Hours / Day)</label>
+        <input type="number" step="0.1" min="0" max="24" name="screen_time" required>
+
+        <label>Caffeine Intake (mg / Day)</label>
+        <input type="number" step="1" min="0" max="1500" placeholder="e.g. 100 (1 cup coffee ≈ 95mg)" name="caffeine_intake" required>
+
+        <label>Stress Level (0-10): <span id="stressValue">5</span></label>
+        <input type="range" id="stressRange" min="0" max="10" value="5" name="stress_level">
 
         <label>BMI Category</label>
         <input type="text" name="bmi" placeholder="Normal / Overweight / Obese" required>
@@ -46,37 +174,96 @@
         <label>Daily Steps</label>
         <input type="number" name="daily_steps" required>
 
-        <button type="submit">
-            Predict Sleep Quality
-        </button>
+        <div class="actions">
+            <button type="submit" id="submitBtn">Predict Sleep Quality</button>
+            <button type="reset">Reset</button>
+        </div>
 
-        <button type="reset">
-            Reset
-        </button>
+        <div class="error" id="errorBox"></div>
 
     </form>
 
-    {% if prediction %}
-
-    <div class="result">
-
+    <div class="result" id="resultBox">
         <h2>Predicted Sleep Quality:</h2>
-
-        <h1>{{ prediction }}</h1>
-
+        <h1 id="predictionText"></h1>
         <h3>Suggestions</h3>
-
-        <ul>
-            {% for tip in tips %}
-                <li>{{ tip }}</li>
-            {% endfor %}
-        </ul>
-
+        <ul id="tipsList"></ul>
     </div>
 
-    {% endif %}
-
 </div>
+
+<script>
+    const form = document.getElementById("predictForm");
+    const stressRange = document.getElementById("stressRange");
+    const stressValue = document.getElementById("stressValue");
+    const resultBox = document.getElementById("resultBox");
+    const predictionText = document.getElementById("predictionText");
+    const tipsList = document.getElementById("tipsList");
+    const errorBox = document.getElementById("errorBox");
+    const submitBtn = document.getElementById("submitBtn");
+
+    // Backend URL: same-origin Flask-na "/predict", separate API host irundha full URL podunga
+    const API_URL = "/predict";
+
+    stressRange.addEventListener("input", () => {
+        stressValue.textContent = stressRange.value;
+    });
+
+    form.addEventListener("reset", () => {
+        setTimeout(() => {
+            stressValue.textContent = stressRange.value;
+            resultBox.style.display = "none";
+            errorBox.textContent = "";
+        }, 0);
+    });
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        errorBox.textContent = "";
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Predicting...";
+
+        const formData = new FormData(form);
+        const payload = Object.fromEntries(formData.entries());
+
+        try {
+            const response = await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (!response.ok) {
+                throw new Error(`Request failed (${response.status})`);
+            }
+
+            const data = await response.json();
+            predictionText.textContent = data.prediction || "UNKNOWN";
+
+            tipsList.innerHTML = "";
+            const tips = Array.isArray(data.tips) ? data.tips : [];
+            if (tips.length === 0) {
+                const li = document.createElement("li");
+                li.textContent = "Great habits! Keep up your current routine.";
+                tipsList.appendChild(li);
+            } else {
+                tips.forEach((tip) => {
+                    const li = document.createElement("li");
+                    li.textContent = tip;
+                    tipsList.appendChild(li);
+                });
+            }
+
+            resultBox.style.display = "block";
+        } catch (err) {
+            errorBox.textContent = `Prediction error: ${err.message}`;
+            resultBox.style.display = "none";
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Predict Sleep Quality";
+        }
+    });
+</script>
 
 </body>
 </html>
